@@ -12,8 +12,8 @@ If you just want to use ofxRemoteUI from your browser, you don't need to clone t
 
 ## For Development
 
-1. Clone this repo and run `git submodule update --init` to install the required [dat.GUI fork](https://github.com/jackosx/dat.GUI).
-2. Run `python -m SimpleHTTPServer` in the repo and you can use the interface at http://localhost:8000
+1. Run `npm install` to install lil-gui and the build dependencies.
+2. Run `python3 -m http.server` in the repo and open http://localhost:8000.
 
 
 ## Building for ofxRemoteUI Addon Server

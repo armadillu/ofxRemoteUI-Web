@@ -1,1 +1,83 @@
 /*! normalize.css v3.0.3 | MIT License | github.com/necolas/normalize.css */html{font-family:sans-serif;-ms-text-size-adjust:100%;-webkit-text-size-adjust:100%}body{margin:0}article,aside,details,figcaption,figure,footer,header,hgroup,main,menu,nav,section,summary{display:block}audio,canvas,progress,video{display:inline-block;vertical-align:baseline}audio:not([controls]){display:none;height:0}[hidden],template{display:none}a{background-color:transparent}a:active,a:hover{outline:0}abbr[title]{border-bottom:1px dotted}b,strong{font-weight:bold}dfn{font-style:italic}h1{font-size:2em;margin:0.67em 0}mark{background:#ff0;color:#000}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sup{top:-0.5em}sub{bottom:-0.25em}img{border:0}svg:not(:root){overflow:hidden}figure{margin:1em 40px}hr{box-sizing:content-box;height:0}pre{overflow:auto}code,kbd,pre,samp{font-family:monospace, monospace;font-size:1em}button,input,optgroup,select,textarea{color:inherit;font:inherit;margin:0}button{overflow:visible}button,select{text-transform:none}button,html input[type="button"],input[type="reset"],input[type="submit"]{-webkit-appearance:button;cursor:pointer}button[disabled],html input[disabled]{cursor:default}button::-moz-focus-inner,input::-moz-focus-inner{border:0;padding:0}input{line-height:normal}input[type="checkbox"],input[type="radio"]{box-sizing:border-box;padding:0}input[type="number"]::-webkit-inner-spin-button,input[type="number"]::-webkit-outer-spin-button{height:auto}input[type="search"]{-webkit-appearance:textfield;box-sizing:content-box}input[type="search"]::-webkit-search-cancel-button,input[type="search"]::-webkit-search-decoration{-webkit-appearance:none}fieldset{border:1px solid #c0c0c0;margin:0 2px;padding:0.35em 0.625em 0.75em}legend{border:0;padding:0}textarea{overflow:auto}optgroup{font-weight:bold}table{border-collapse:collapse;border-spacing:0}td,th{padding:0}body{background-color:#121212;color:#fafafa;margin:12px;font-family:"Helvetica";font-weight:300;font-size:16px}.header{background-color:#202020;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:7px}@media all and (max-width: 550px){.header{justify-content:flex-end}}.header .title{font-size:2em;letter-spacing:0.3em;padding:3px}.header #host-field{padding:3px}#controls{width:100%}#controls-placeholder{background-color:#202020;width:100%;height:80vh;line-height:80vh;vertical-align:middle;text-align:center}input{background-color:black}#filter-field{width:100%;padding:5px;margin-top:15px;margin-bottom:30px;box-sizing:border-box}.dg.main{width:100%}.close-bottom{display:none}.autocomplete-suggestion{padding:5px}.moment-ago{font-size:0.75em;line-height:0.9em;color:grey}#log{margin-top:10px}#log #log-header{padding-top:6px;padding-bottom:6px;text-align:center;background:black;font-size:14px}#log #log-entries{background-color:#1a1a1a;border:solid 1px #2c2c2c;border-top:none;min-height:1em;padding:5px}#log .log-entry{padding:5px}#log .timestamp{font-size:12px;color:#757575;margin-bottom:3px}#log .entry-text{font-size:12px;line-height:14px}
+
+.lil-gui.lil-root { --width: 100%; --font-size: 13px; --input-font-size: 13px; --widget-height: 24px; --background-color: #20242a; --title-background-color: #303740; --widget-color: #39434e; --hover-color: #4b5a69; --focus-color: #55697b; --number-color: #b7d9ee; --string-color: #b9dbc9; }
+.lil-gui.lil-root > .lil-title { display: none; }
+.lil-gui.lil-root > .lil-children {
+    column-width: 340px;
+    column-gap: 8px;
+}
+.lil-gui.lil-root > .lil-children > .global-presets {
+    column-span: all;
+    margin-bottom: 8px;
+}
+.lil-gui.param-group {
+    break-inside: avoid;
+    margin-bottom: 8px;
+    min-width: 0;
+}
+
+/* Keep global preset and server actions on one scrollable line. */
+.lil-gui.lil-root > .lil-children > .global-presets > .lil-title { display: none; }
+.lil-gui.lil-root > .lil-children > .global-presets > .lil-children {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 6px;
+}
+.lil-gui.lil-root .global-presets > .lil-children > .lil-controller {
+    flex: 0 0 auto;
+    border: 0;
+    margin: 0;
+    padding: 0;
+    width: auto;
+}
+.lil-gui.lil-root .global-presets > .lil-children > .lil-option {
+    flex: 1 0 200px;
+    min-width: 200px;
+}
+.lil-gui.lil-root .global-presets .lil-function button { white-space: nowrap; padding: 0 10px; }
+.lil-gui.lil-root .global-presets .lil-function .lil-widget { width: auto; }
+
+/* Compact header and filter in the global controls row. */
+.header { padding: 5px 8px; gap: 8px; }
+.header .title { font-size: 1.15em; letter-spacing: 0.16em; padding: 2px; }
+.header #host-field { font-size: 13px; padding: 4px 6px; max-width: 200px; box-sizing: border-box; }
+.lil-gui.lil-root .global-presets #filter-field {
+    flex: 1 0 140px;
+    width: 140px;
+    min-width: 140px;
+    max-width: 280px;
+    height: 28px;
+    padding: 4px 7px;
+    margin: 0;
+    color: #fafafa;
+    border: 1px solid #4b5a69;
+    border-radius: 2px;
+    font: inherit;
+}
+
+.lil-gui.param-group > .group-header {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 4px;
+    background: #303740;
+}
+.lil-gui.param-group > .group-header > .lil-title {
+    flex: 1 1 35%;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left !important;
+    margin-top: 0 !important;
+}
+.group-preset-controls { display: flex; align-items: center; gap: 3px; min-width: 0; padding-right: 4px; }
+.group-preset-controls select { min-width: 0; width: 110px; max-width: 32vw; height: 23px; color: #fafafa; background: #39434e; border: 0; }
+.group-preset-controls button { width: 24px; height: 23px; padding: 0; color: #fafafa; background: #39434e; border: 0; cursor: pointer; }
+.group-preset-controls button:disabled { opacity: .35; cursor: default; }
+
+#host-form { display: flex; align-items: center; gap: 6px; }
+#connect-button { font-size: 13px; padding: 4px 9px; color: #fafafa; background: #39434e; border: 1px solid #4b5a69; border-radius: 2px; }
+#connect-button:disabled { opacity: .6; }

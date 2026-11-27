@@ -5,6 +5,7 @@
 var form = document.getElementById("host-form");
 var hostField = document.getElementById("host-field");
 var filterField = document.getElementById("filter-field");
+var connectButton = document.getElementById("connect-button");
 
 // Filter param groups as user types in filter field
 filterField.oninput = function(e) {
@@ -22,8 +23,13 @@ form.addEventListener("submit", function(event) {
     }
     else if (state == 2) {
         socket.close();
+        return;
     }
-    setupSocket(input);
+    if (!input.trim()) {
+        hostField.focus();
+        return;
+    }
+    setupSocket(input.trim());
 });
 
 // First attempt to
@@ -178,6 +184,8 @@ function setupSocket(tryhost){
 function setState(newState) {
     var prevState = state;
     state = newState;
+    connectButton.textContent = state === 2 ? "Disconnect" : state === 1 ? "Connecting…" : "Connect";
+    connectButton.disabled = state === 1;
     if (state == 2) { // Connected
         successfulConnect()
     }
@@ -295,11 +303,16 @@ function getRecentHostRecord() {
 
 
 ///////////////////////////////////////////////////
-//                   Dat.GUI                     //
+//                   lil-gui                     //
 ///////////////////////////////////////////////////
 var paramVals  = {}; // need to store these
-var paramMetas = {}; // separately for dat.GUI
-var groups = [];     // list of dat.gui folders for param groups
+var paramMetas = {}; // separately for lil-gui
+var groups = [];
+var groupByName = Object.create(null);
+var paramControls = Object.create(null);
+var colorAlphas = Object.create(null);
+var groupPresetNames = Object.create(null);
+var keepAliveInterval;
 var presetFolder;
 
 
@@ -309,25 +322,34 @@ var gui;
 
 function createGUI() {
    placeholderControls.style.display = 'none';
-   gui = new dat.GUI({ autoPlace: false, width: guiContainer.offsetWidth - 10 });
-   window.addEventListener("resize", function() {
-       gui.width = guiContainer.offsetWidth;
-   })
+   gui = new lil.GUI({ autoPlace: false, title: "Parameters" });
+   gui.domElement.style.width = "100%";
+   // Let wheel gestures scroll the page instead of changing numeric values.
+   gui.domElement.addEventListener("wheel", function(event) {
+       if (event.target.closest(".lil-number")) event.stopPropagation();
+   }, { capture: true, passive: true });
    guiContainer.insertBefore(gui.domElement, logContainer);
    showLog();
    presetFolder = new PresetFolder(gui);
+   presetFolder.presetFolder.$children.appendChild(filterField);
 
 }
 
 
 function destroyGUI(){
     if (gui) {
+        guiContainer.insertBefore(filterField, placeholderControls);
         gui.destroy();
-        guiContainer.removeChild(gui.domElement);
+        gui = null;
     }
     paramVals = {};
     paramMetas = {};
     groups = [];
+    groupByName = Object.create(null);
+    paramControls = Object.create(null);
+    colorAlphas = Object.create(null);
+    groupPresetNames = Object.create(null);
+    clearInterval(keepAliveInterval);
     hideLog();
     placeholderControls.style.display = 'block';
 }
@@ -340,8 +362,19 @@ function PresetFolder(guiRef, groupName, rgbac) {
     var NO_SELECTION = "No Preset Selected";
     var isMain = (typeof groupName === 'undefined');
 
-    this.presetFolder = guiRef.addFolder(isMain ? "Presets" : "Group Presets");
-    this.presetFolder.open();
+    if (isMain) {
+        this.presetFolder = guiRef.addFolder("Presets");
+        this.presetFolder.open();
+        this.presetFolder.domElement.classList.add("global-presets");
+    } else {
+        var header = document.createElement("div");
+        header.className = "group-header";
+        guiRef.domElement.insertBefore(header, guiRef.$title);
+        header.appendChild(guiRef.$title);
+        this.headerControls = document.createElement("div");
+        this.headerControls.className = "group-preset-controls";
+        header.appendChild(this.headerControls);
+    }
     this.presetNames = [NO_SELECTION];
 
     this.groupName = (isMain) ? "" : groupName;
@@ -349,59 +382,67 @@ function PresetFolder(guiRef, groupName, rgbac) {
     this.sendSAV = (isMain) ? sendSAVP : function(pName) { sendSAVp(pName, groupName) };
     this.sendDEL = (isMain) ? sendDELP : function(pName) { sendDELp(pName, groupName) };
 
-    //----Perform Styling that cant be done in CSS----
-    var folderUL = this.presetFolder.domElement.firstChild;
-    folderUL.style.display = 'flex';
-    folderUL.style.flexWrap = 'wrap';
 
-    var header = this.presetFolder.domElement.firstChild.firstChild;
-    header.style.width = "100%";
-
-    // lighter color for group preset headers
-    if (!isMain) header.style.backgroundColor = rgbac; //"#1c1c1c";
-
-    // Redraws the Preset folder
-    this.redrawPresetFolder = function(){
-
-        for (var i = this.presetFolder.__controllers.length - 1; i >= 0; i--) {
-            this.presetFolder.__controllers[i].remove();
+    this.redrawPresetFolder = function() {
+        if (!isMain) {
+            var self = this;
+            this.headerControls.replaceChildren();
+            var select = document.createElement("select");
+            select.setAttribute("aria-label", "Preset for " + groupName);
+            this.presetNames.forEach(function(name) {
+                var option = document.createElement("option");
+                option.value = name;
+                option.textContent = name === NO_SELECTION ? "No preset" : name;
+                select.appendChild(option);
+            });
+            select.value = this.selectedPreset();
+            select.addEventListener("change", function() {
+                self.selectedPreset(select.value);
+                if (select.value !== NO_SELECTION) self.sendSET(select.value);
+                self.redrawPresetFolder();
+            });
+            this.headerControls.appendChild(select);
+            function addButton(label, title, action, disabled) {
+                var button = document.createElement("button");
+                button.type = "button";
+                button.textContent = label;
+                button.title = title;
+                button.setAttribute("aria-label", title);
+                button.disabled = disabled;
+                button.addEventListener("click", function() { action.call(self); });
+                self.headerControls.appendChild(button);
+            }
+            var noSelection = this.selectedPreset() === NO_SELECTION;
+            addButton("+", "New group preset", this.createPreset, false);
+            addButton("−", "Delete selected group preset", this.deletePreset, noSelection);
+            return;
         }
-
+        this.presetFolder.controllers.slice().forEach(function(controller) { controller.destroy(); });
         if (isMain) {
+            this.presetFolder.add(this, "Save Current");
             this.presetFolder.add(this, "Load Code Defaults");
             this.presetFolder.add(this, "Load Last XML");
         }
-
-        this.presetFolder.add(this, "Selected Preset", this.presetNames)
-                .onFinishChange(this.sendSET);
-        this.presetFolder.add(this, "Create New");
-
+        var self = this;
+        this.presetFolder.add(this, "Selected Preset", this.presetNames).onChange(function(name) {
+            if (name !== NO_SELECTION) self.sendSET(name);
+            self.redrawPresetFolder();
+        });
+        this.presetFolder.add(this, "Create New").name("New Preset");
         if (this.selectedPreset() !== NO_SELECTION) {
             this.presetFolder.add(this, "Update Current");
             this.presetFolder.add(this, "Delete Current");
         }
-
-        folderUL.childNodes.forEach(function(item){
-            item.style.flexGrow = "1";
-            item.style.minWidth = "60px";
-            item.style.whiteSpace = "nowrap";
-            item.style.textAlign = "center";
-            if (item.className != "title"){
-                var content = item.firstChild;
-                if (item.classList.contains("function")){
-                    var content = content.firstChild;
-                }
-                content.style.width = "calc(100% - 4px)";
-            }
-        })
-    }
+    };
 
     // Function linked to a button to create a new preset and send it to the server
     this.createPreset = function() {
         var presetName;
         while (true) {
-            presetName = prompt("Name this preset:", "Preset " + this.presetNames.length);
-            if (this.presetNames.includes(presetName)) {
+            var defaultName = !isMain && this.selectedPreset() !== NO_SELECTION
+                ? this.selectedPreset() : "Preset " + this.presetNames.length;
+            presetName = prompt("Name this preset:", defaultName);
+            if (this.presetNames.includes(presetName) && (isMain || presetName !== this.selectedPreset())) {
                 alert("There is already a preset with this name.\nPlease choose a different one.");
             }
             else if (presetName == null || presetName == "") {
@@ -411,7 +452,7 @@ function PresetFolder(guiRef, groupName, rgbac) {
                 break;
             }
         }
-        this.presetNames.push(presetName);
+        if (!this.presetNames.includes(presetName)) this.presetNames.push(presetName);
         this.selectedPreset(presetName);
         this.redrawPresetFolder();
         this.sendSAV(presetName);
@@ -448,13 +489,14 @@ function PresetFolder(guiRef, groupName, rgbac) {
     }
 
 
-    // Properties/functions to be controlled by dat.GUI
+    // Properties/functions to be controlled by lil-gui
     this["Create New"] = this.createPreset;
     this["Update Current"] = this.updatePreset;
     this["Delete Current"] = this.deletePreset;
     this["Selected Preset"] = NO_SELECTION;
 
     if (isMain) {
+        this["Save Current"] = function(){sendOSC("SAVE")};
         this["Load Last XML"] = function(){sendRESX()};
         this["Load Code Defaults"] = function(){sendRESD()};
     }
@@ -468,11 +510,12 @@ function PresetFolder(guiRef, groupName, rgbac) {
      // -- Public Function --
      // Call to update with a new preset list
      this.gotPresetList = function(pNames) {
-         if (pNames.length && pNames[0] != "NO_PRESETS_SAVED") {
-             this.presetNames = [NO_SELECTION].concat(pNames);
-             this.redrawPresetFolder();
-         }
-     }
+         this.presetNames = [NO_SELECTION].concat(pNames.filter(function(name) {
+             return name !== "NO_PRESETS_SAVED";
+         }));
+         if (!this.presetNames.includes(this.selectedPreset())) this.selectedPreset(NO_SELECTION);
+         this.redrawPresetFolder();
+     };
 
      // Draw the GUI for the first time to finish initialization
     this.redrawPresetFolder();
@@ -481,34 +524,19 @@ function PresetFolder(guiRef, groupName, rgbac) {
 // Make groups that don't match a search less visible
 function filterGroups(str) {
     if (!gui) return;
-    var search = new RegExp("(" + str.split(' ').join('|') + ")", "gi");
-
-    Object.keys(gui.__folders).forEach(function(groupName){ // Iterate through groups (names)
-        if (groupName == 'Presets') return;
-        var group = gui.__folders[groupName];
-
-        // Filter individual param controllers
-        var anyParamVisible = false; //see if any params in the group match the search str
-        group.__controllers.forEach(function(controller){		            
-            var pname = controller.property;
-            //controller.__li.style.opacity = pname.match(search) ? '1' : '0.2';
-            var stringMatch = pname.match(search);
-            anyParamVisible |= (stringMatch != null);
-            controller.__li.style.display = stringMatch ? "" : "none" ;
-        })
-
-        // Filter group headings if any param in the group matches
-        if(anyParamVisible){
-            //group.domElement.firstChild.firstChild.style.opacity = '1';
-            //group.__folders["group presets"].domElement.style.opacity = '1';
-            group.__ul.style.display = "";
-        }else {
-            //group.domElement.firstChild.firstChild.style.opacity = '0.25';
-            //group.__folders["group presets"].domElement.style.opacity = '0.25';
-            group.__ul.style.display = "none";
-        }
-        
-    })
+    var terms = str.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    groups.forEach(function(group) {
+        var visible = false;
+        group.controllers.forEach(function(controller) {
+            var paramName = controller._remoteParamName || controller.property;
+            var description = paramMetas[paramName] && paramMetas[paramName].description || "";
+            var name = (paramName + " " + description).toLowerCase();
+            var match = !terms.length || terms.some(function(term) { return name.includes(term); });
+            controller.show(match);
+            visible = visible || match;
+        });
+        group.show(visible || !terms.length);
+    });
 }
 
 
@@ -562,9 +590,10 @@ function setLocalParamViaOsc(osc, type, name) {
 
     var args = osc.args;
     var paramVal = args[0];
-    var paramInfo = { "type" : type, "osc" : osc  };
+    var paramInfo = { "type" : type, "osc" : osc, "description": String(args[args.length - 1] || "") };
     var groupName = args[args.length - 2];
-    var guiRef = gui.__folders[groupName];
+    var guiRef = groupByName[groupName];
+    if (!guiRef) return;
 
     var color = getColorFromArgs(osc.args);
     var control;
@@ -612,21 +641,35 @@ function setLocalParamViaOsc(osc, type, name) {
         if (isNewParam)
             control = guiRef.add(paramVals, name, paramInfo.enumMap);
     }
-    else if (type == "COL") { // [r g b a a bgR bgG bgB bgA groupName paramDesc]
-        var alpha =  parseFloat((parseInt(args[3]) / 255).toFixed(3));
-        paramVals[name] = [parseInt(args[0]), parseInt(args[1]), parseInt(args[2]), alpha]
-        if (isNewParam)
-            control = guiRef.addColor(paramVals, name);
+    else if (type == "COL") {
+        paramVals[name] = [parseInt(args[0]), parseInt(args[1]), parseInt(args[2])];
+        colorAlphas[name] = parseInt(args[3]);
+        if (isNewParam) {
+            control = guiRef.addColor(paramVals, name, 255);
+            var alphaControl = guiRef.add(colorAlphas, name, 0, 255, 1).name(name + " alpha");
+            alphaControl._remoteParamName = name;
+            alphaControl.onChange(function() { createParamSend(name)(paramVals[name]); });
+            paramControls[name] = [control, alphaControl];
+        }
     }
 
+    if (paramControls[name]) {
+        paramControls[name].forEach(function(item) {
+            item.domElement.title = paramInfo.description;
+        });
+    }
     if (control) {
         control.onChange(createParamSend(name));
+        if (!paramControls[name]) paramControls[name] = [control];
+        paramControls[name].forEach(function(item) { item.domElement.title = paramInfo.description; });
         var rgbac = 'rgba(' + color.r + ',' + color.g + ',' + color.b + ',0.3)';
-        control.__li.style.borderLeft = '10px solid ' + rgbac;
-        control.__li.style.backgroundColor = rgbac;
+        paramControls[name].forEach(function(item) {
+            item.domElement.style.borderLeft = '4px solid ' + rgbac;
+        });
+        filterGroups(filterField.value);
+    } else if (!isNewParam && paramControls[name]) {
+        paramControls[name].forEach(function(item) { item.updateDisplay(); });
     }
-
-    if (!isNewParam) gui.updateDisplay();
 }
 
 function requestRemoteParams() { sendOSC("REQU"); }
@@ -651,7 +694,8 @@ CIAO    -   Signal disconnect
 // Server sends HELO after we say HELO, opening connection
 // Next we want to request the param list
 function gotHELO(osc) {
-    setInterval(function() {sendOSC("TEST")}, 3000);
+    clearInterval(keepAliveInterval);
+    keepAliveInterval = setInterval(function() { if (socket && socket.readyState === WebSocket.OPEN) sendOSC("TEST"); }, 3000);
     sendOSC("REQU");
 }
 
@@ -683,11 +727,13 @@ function gotSEND(osc) {
     	}
     }
 
-    if (type == "SPA" && !gui.__folders[name]) { // Its a new group
+    if (type == "SPA") {
+        if (groupByName[name]) return; // Its a new group
     	console.log("#### " + name + "############################");
         var newGroup = gui.addFolder(name);
         newGroup.domElement.classList.add("param-group");
-        var headerStyle = newGroup.domElement.firstChild.firstChild.style;
+        groupByName[name] = newGroup;
+        var headerStyle = newGroup.$title.style;
         headerStyle.fontSize = "1.2em";
         headerStyle.height = "29px";
         headerStyle.lineHeight = "29px";
@@ -701,7 +747,7 @@ function gotSEND(osc) {
 
 		var rgbac2 = 'rgba(' + color.r + ',' + color.g + ',' + color.b + ',0.3)';
         newGroup.presetFolder = new PresetFolder(newGroup, name, rgbac2);
-        newGroup.presetFolder.presetFolder.close();
+        newGroup.presetFolder.gotPresetList(groupPresetNames[name] || []);
 
         //newGroup.close();
         groups.unshift(newGroup);
@@ -712,27 +758,22 @@ function gotSEND(osc) {
 }
 
 function gotPREL(osc) {
-    var args = osc.args;
-    var groupPresets = {};
-
-    var globalPresets = args.filter(function(pName){
+    var globalPresets = [];
+    groupPresetNames = Object.create(null);
+    osc.args.forEach(function(pName) {
         var slashPos = pName.indexOf('/');
-        if (slashPos == -1)
-            return true;
-
-        var groupName = pName.substr(0, slashPos);
-        if (!groupPresets[groupName]) groupPresets[groupName] = [];
-        groupPresets[groupName].push(pName.substr(slashPos + 1)); // push group preset name after '/'
-        return false;
+        if (slashPos < 0) {
+            globalPresets.push(pName);
+            return;
+        }
+        var groupName = pName.slice(0, slashPos);
+        if (!groupPresetNames[groupName]) groupPresetNames[groupName] = [];
+        groupPresetNames[groupName].push(pName.slice(slashPos + 1));
     });
-
     presetFolder.gotPresetList(globalPresets);
-
-    Object.keys(groupPresets).forEach(function(groupName) {
-        if (gui.__folders[groupName])
-            gui.__folders[groupName].presetFolder.gotPresetList(groupPresets[groupName]);
-    })
-
+    groups.forEach(function(group) {
+        group.presetFolder.gotPresetList(groupPresetNames[group.presetFolder.groupName] || []);
+    });
 }
 
 function gotSETP(osc) {
@@ -743,6 +784,10 @@ function gotSETp(osc) {
     requestRemoteParams();
     alertify.success(bStr(osc.args[1])
         + " group loaded " + bStr(osc.args[0]))
+}
+
+function gotSAVE(osc) {
+    alertify.success("Saved current values on server");
 }
 
 function gotSAVP(osc) {
@@ -798,6 +843,7 @@ var msgcFuncs = {
     "PREL" : gotPREL,
     "SETP" : gotSETP,
     "SETp" : gotSETp,
+    "SAVE" : gotSAVE,
     "SAVP" : gotSAVP,
     "SAVp" : gotSAVp,
     "MISP" : gotMISP,
@@ -858,7 +904,7 @@ function createParamSend(name){
             paramMetas[name].osc.args[0] = val[0];
             paramMetas[name].osc.args[1] = val[1];
             paramMetas[name].osc.args[2] = val[2];
-            paramMetas[name].osc.args[3] = val[3] * 255;
+            paramMetas[name].osc.args[3] = colorAlphas[name];
         }
         socket.send(JSON.stringify(paramMetas[name].osc));
     }

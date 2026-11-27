@@ -43,7 +43,7 @@ function makeCpp() {
             let now = new Date().toISOString()
             let cpp =
 `// Auto-generated on ${now}
-// View source at https://github.com/jackosx/ofxRemoteUI-Web
+// View source at https://github.com/armadillu/ofxRemoteUI-Web
 # ifndef NO_RUI_WEBSERVER
 unsigned RUI_WEB_BINARY_SIZE = ${html.length/2};
 unsigned char RUI_WEB_BINARY_CONTENT[] = {\n${chars} };

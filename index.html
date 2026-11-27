@@ -25,7 +25,8 @@
             <!--<div class="check mark">✔</div>
             <div class="x mark">✗</div>-->
             <form id="host-form">
-                <input id="host-field" value="" placeholder="host:websocketport"/>
+                <input id="host-field" value="" placeholder="host:websocketport" aria-label="Host and WebSocket port"/>
+                <button id="connect-button" type="submit">Connect</button>
             </form>
         </div>
 
@@ -41,7 +42,7 @@
             </div>
         </div>
 
-        <script src="dat.gui/build/dat.gui.js"></script>
+        <script src="node_modules/lil-gui/dist/lil-gui.umd.min.js"></script>
         <script src="bower_components/alertifyjs/dist/js/alertify.js"></script>
         <script src="bower_components/javascript-auto-complete/auto-complete.min.js"></script>
         <script src="bower_components/moment/moment.js"></script>
